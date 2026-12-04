@@ -8,6 +8,7 @@ use Mail::TLSRPT::Policy;
 use Mail::TLSRPT::Failure;
 use DateTime;
 use Date::Parse qw{ str2time };
+use IO::Compress::Gzip qw{ gzip $GzipError };
 use IO::Uncompress::Gunzip;
 use Text::CSV;
 
@@ -153,12 +154,36 @@ sub _parse_date($date,$name) {
 Return the current object and sub-objects as a json string, UTF-8 encoded, as
 it would be sent.
 
+To POST it uncompressed, send it as application/tlsrpt+json (RFC 8460
+sections 5.4 and 6.4), though RFC 8460 says a report SHOULD be gzipped, which
+as_json_gz does.
+
 =cut
 
 sub as_json($self) {
     my $j = JSON->new->utf8;
     $j->canonical;
     return $j->encode( $self->as_struct );
+}
+
+=method I<as_json_gz>
+
+Return as_json gzipped, as RFC 8460 section 5.2 says a report SHOULD be when
+it is sent, by email or by HTTPS.
+
+To POST it to an https: rua, send it with a Content-Type of
+application/tlsrpt+gzip, which takes no parameters, and no Content-Encoding,
+as the media type already says it is gzipped (RFC 8460 sections 5.4 and 6.5).
+
+The gzip header has no time or file name, so the same report always gives the
+same bytes, and a retried POST sends exactly what was sent before.
+
+=cut
+
+sub as_json_gz($self) {
+    my $json = $self->as_json;
+    gzip( \$json, \my $gzipped, Minimal => 1 ) or croak "Could not gzip report: $GzipError";
+    return $gzipped;
 }
 
 =method I<as_struct>

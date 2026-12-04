@@ -1,4 +1,6 @@
 {{$NEXT}}
+  - Report: Add as_json_gz, the report gzipped as RFC 8460 section 5.2 asks,
+    to send as application/tlsrpt+gzip
   - Policy, Failure: Write session counts as JSON numbers, as RFC 8460 asks,
     even when given as strings. Incompatible change: as_json writes 5 where
     it wrote "5"
