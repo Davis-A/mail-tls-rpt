@@ -51,6 +51,7 @@ Create a new object using a data structure, this will create sub-objects as requ
 
 sub new_from_data($class,$data) {
     croak 'Failure is not an object' unless ref $data eq 'HASH';
+    my $reason_code = $data->{'failure-reason-code'};
     my $self = $class->new(
         result_type => $data->{'result-type'},
         $data->{'sending-mta-ip'} ? ( sending_mta_ip => $data->{'sending-mta-ip'} ) : (),
@@ -59,7 +60,9 @@ sub new_from_data($class,$data) {
         $data->{'receiving-ip'} ? ( receiving_ip => $data->{'receiving-ip'} ) : (),
         failed_session_count => $data->{'failed-session-count'} // 0,
         $data->{'additional-information'} ? ( additional_information => $data->{'additional-information'} ) : (),
-        $data->{'failure-reason-code'} ? ( failure_reason_code => $data->{'failure-reason-code'} ) : (),
+        # JSON false is a ref that stringifies as "0", so it's tested as a ref
+        # and left out, rather than dying as not a string
+        ( ref $reason_code ? $reason_code : length $reason_code ) ? ( failure_reason_code => $reason_code ) : (),
     );
     return $self;
 }
@@ -100,7 +103,7 @@ sub as_struct($self) {
         $self->receiving_ip ? ( 'receiving-ip' => $self->receiving_ip->ip ) : (),
         'failed-session-count' => $self->failed_session_count,
         $self->additional_information ? ( 'additional-information' => $self->additional_information ) : (),
-        $self->failure_reason_code ? ( 'failure-reason-code' => $self->failure_reason_code ) : (),
+        length $self->failure_reason_code ? ( 'failure-reason-code' => $self->failure_reason_code ) : (),
     };
 }
 
@@ -121,7 +124,7 @@ sub as_string($self) {
         $self->receiving_mx_helo ? ('  Receiving-MX-HELO: '.$self->receiving_mx_helo) : (),
         '  Failed-Session-Count: '.$self->failed_session_count,
         $self->additional_information ? ('  Additional-Information: '.$self->additional_information ) : (),
-        $self->failure_reason_code ? ('  Failure-Reason-Code: '.$self->failure_reason_code ) : (),
+        length $self->failure_reason_code ? ('  Failure-Reason-Code: '.$self->failure_reason_code ) : (),
     );
 }
 
