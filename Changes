@@ -1,4 +1,7 @@
 {{$NEXT}}
+  - Record: Add Mail::TLSRPT::Record, whose parse_txt reads the TXT records
+    at _smtp._tls into the mailto: addresses and https: URLs to send reports
+    to, or says why there are none
   - Report: Add as_json_gz, the report gzipped as RFC 8460 section 5.2 asks,
     to send as application/tlsrpt+gzip
   - Policy, Failure: Write session counts as JSON numbers, as RFC 8460 asks,
