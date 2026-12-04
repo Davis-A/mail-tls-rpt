@@ -1,4 +1,6 @@
 {{$NEXT}}
+  - Report: Add as_email, the report as an RFC 8460 section 5.3 email from
+    contact-info's address, ready to be DKIM signed and sent
   - Record: Add Mail::TLSRPT::Record, whose parse_txt reads the TXT records
     at _smtp._tls into the mailto: addresses and https: URLs to send reports
     to, or says why there are none

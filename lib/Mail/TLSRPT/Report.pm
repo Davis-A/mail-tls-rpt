@@ -6,10 +6,12 @@ use Moo;
 use Mail::TLSRPT::Pragmas;
 use Mail::TLSRPT::Policy;
 use Mail::TLSRPT::Failure;
+use Mail::TLSRPT::Record;
 use DateTime;
 use Date::Parse qw{ str2time };
 use IO::Compress::Gzip qw{ gzip $GzipError };
 use IO::Uncompress::Gunzip;
+use MIME::Base64 qw{ encode_base64 };
 use Text::CSV;
 
 use constant DEFAULT_MAX_SIZE => 10 * 1024 * 1024;
@@ -184,6 +186,95 @@ sub as_json_gz($self) {
     my $json = $self->as_json;
     gzip( \$json, \my $gzipped, Minimal => 1 ) or croak "Could not gzip report: $GzipError";
     return $gzipped;
+}
+
+=method I<as_email($record)>
+
+Return the report as an email, as RFC 8460 section 5.3 describes, to send to
+$record's mailto_addresses when no https_urls destination has accepted it.
+$record is a Mail::TLSRPT::Record from parse_txt.
+
+The email is a whole RFC 5322 message, as ASCII bytes with CRLF line ends. It
+is from contact_info, which must be an email address: its domain is the
+submitter, which RFC 8460 says MUST match contact-info's domain, so there is
+no separate From to give. The report domain, in the TLS-Report-Domain header,
+the Subject and the attachment's file name, is $record's domain, as the
+report's policies may name several policy-domains, and a DANE policy's is the
+MX host. The Date is now, and the Message-ID is the Subject's Report-ID,
+<report_id@submitter>, so the same report always has the same Message-ID.
+It has TLS-Required: No (RFC 8689), so that it's delivered despite any TLS
+failure, as RFC 8460 section 3 asks, and Auto-Submitted: auto-generated
+(RFC 3834).
+
+RFC 8460 section 3 says a report sent by email MUST have a DKIM signature by
+the reporting domain, so have it signed before sending it. The signature:
+
+=over
+
+=item *
+
+must have d= in contact-info's domain, and no l=
+
+=item *
+
+should cover TLS-Report-Domain and TLS-Report-Submitter, as RFC 8460 section
+5.3 asks, though Mail::DKIM's default list of headers leaves them out
+
+=item *
+
+must be made with a key whose DNS record has no s=, or lists email, such as
+s=email:tlsrpt, and not s=tlsrpt alone, which Mail::DKIM won't verify
+
+=back
+
+Then send it with mailto_addresses as the envelope recipients. To add header
+fields, put "Name: value\r\n" lines before it.
+
+Dies if contact_info isn't an email address, or if report_id isn't dot-atom
+text, which the Subject's Report-ID needs.
+
+=cut
+
+sub as_email($self,$record) {
+    my ($submitter) = ( $self->contact_info // '' ) =~ /\A$Mail::TLSRPT::Record::DOT_ATOM_TEXT\@($Mail::TLSRPT::Record::DOMAIN)\z/;
+    croak 'contact-info: as_email needs an email address, whose domain is the submitter' unless defined $submitter;
+    croak 'report-id: "' . $self->report_id . q{" is not dot-atom text, which the Subject's Report-ID needs}
+      unless $self->report_id =~ /\A$Mail::TLSRPT::Record::DOT_ATOM_TEXT\z/;
+    my $domain = $record->domain;
+    my $report_id = '<' . $self->report_id . '@' . $submitter . '>';
+    my $filename = join( '!', $submitter, $domain, $self->start_datetime->epoch, $self->end_datetime->epoch ) . '.json.gz';
+    # Base64 has no _, and the text part is fixed, so neither can contain the
+    # boundary
+    return join( "\r\n",
+        'From: ' . $self->contact_info,
+        'To: ' . join( ",\r\n ", $record->mailto_addresses->@* ),
+        'Date: ' . DateTime->now( time_zone => 'UTC', locale => 'en-US' )->strftime('%a, %d %b %Y %H:%M:%S +0000'),
+        "Message-ID: $report_id",
+        "Subject: Report Domain: $domain",
+        " Submitter: $submitter",
+        " Report-ID: $report_id",
+        "TLS-Report-Domain: $domain",
+        "TLS-Report-Submitter: $submitter",
+        'Auto-Submitted: auto-generated',
+        'TLS-Required: No',
+        'MIME-Version: 1.0',
+        'Content-Type: multipart/report; report-type="tlsrpt";',
+        ' boundary="=_tlsrpt"',
+        '',
+        '--=_tlsrpt',
+        'Content-Type: text/plain; charset=us-ascii',
+        '',
+        "This is an aggregate TLS report from $submitter",
+        '',
+        '--=_tlsrpt',
+        'Content-Type: application/tlsrpt+gzip',
+        'Content-Transfer-Encoding: base64',
+        'Content-Disposition: attachment;',
+        qq{ filename="$filename"},
+        '',
+        encode_base64( $self->as_json_gz, "\r\n" ) . '--=_tlsrpt--',
+        '',
+    );
 }
 
 =method I<as_struct>
