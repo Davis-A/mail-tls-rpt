@@ -1,4 +1,7 @@
 {{$NEXT}}
+  - Report: Convert a DateTime in another time zone to UTC, rather than
+    writing its local time with a Z. start_datetime and end_datetime now
+    return a UTC copy
   - Failure: Keep a failure-reason-code of "0" rather than dropping it
 
 2.20261112 2026-11-12 Australia/Melbourne

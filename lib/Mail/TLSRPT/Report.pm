@@ -21,8 +21,8 @@ use constant DEFAULT_MAX_SIZE => 10 * 1024 * 1024;
 
 sub _coerce_datetime {
     my $time = shift;
-    $time = DateTime->from_epoch( epoch=>$time ) unless ref $time eq 'DateTime';
-    return $time;
+    return $time->clone->set_time_zone('UTC') if ref $time eq 'DateTime';
+    return DateTime->from_epoch( epoch=>$time );
 }
 
 =head1 DESCRIPTION

@@ -55,4 +55,21 @@ subtest 'a failure-reason-code of 0' => sub {
   is( $failure->failure_reason_code, undef, 'new_from_data leaves out false' );
 };
 
+subtest 'non-UTC dates' => sub {
+  my $start = DateTime->new( year => 2025, month => 12, day => 1, time_zone => 'America/New_York' );
+  my $end = DateTime->new( year => 2025, month => 12, day => 2, time_zone => '+1000' );
+  my $report = Mail::TLSRPT::Report->new( %report_args, start_datetime => $start, end_datetime => $end );
+  is( $report->as_json, '{"contact-info":"tlsrpt@fastmail.example",'
+    . '"date-range":{"end-datetime":"2025-12-01T14:00:00Z","start-datetime":"2025-12-01T05:00:00Z"},'
+    . '"organization-name":"Fastmail","policies":[],"report-id":"9f86d081884c7d65"}', 'as_json gives UTC' );
+  like( $report->as_string, qr/^Dates: 2025-12-01T05:00:00Z to 2025-12-01T14:00:00Z$/m, 'as_string gives UTC' );
+  is( $start->time_zone->name, 'America/New_York', 'new leaves the start time zone alone' );
+  is( $end->time_zone->name, '+1000', 'new leaves the end time zone alone' );
+
+  my $later = DateTime->new( year => 2025, month => 12, day => 3, time_zone => '+1000' );
+  $report->end_datetime($later);
+  is( $report->end_datetime->datetime, '2025-12-02T14:00:00', 'the setter converts to UTC' );
+  is( $later->time_zone->name, '+1000', 'the setter leaves the time zone alone' );
+};
+
 done_testing;
