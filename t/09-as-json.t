@@ -72,4 +72,21 @@ subtest 'non-UTC dates' => sub {
   is( $later->time_zone->name, '+1000', 'the setter leaves the time zone alone' );
 };
 
+subtest 'counts given as strings' => sub {
+  my $report = Mail::TLSRPT::Report->new( %report_args, policies => [
+    Mail::TLSRPT::Policy->new( %policy_args, total_successful_session_count => '10', total_failure_session_count => '2', failures => [
+      Mail::TLSRPT::Failure->new( result_type => 'validation-failure', failed_session_count => '010' ),
+    ]),
+  ]);
+  is( $report->as_json, '{"contact-info":"tlsrpt@fastmail.example",'
+    . '"date-range":{"end-datetime":"2025-12-02T00:00:00Z","start-datetime":"2025-12-01T00:00:00Z"},'
+    . '"organization-name":"Fastmail",'
+    . '"policies":[{"failure-details":[{"failed-session-count":10,"result-type":"validation-failure"}],'
+    . '"policy":{"mx-host":["mx.example.net"],"policy-domain":"example.net","policy-string":["version: STSv1","mode: enforce"],"policy-type":"sts"},'
+    . '"summary":{"total-failure-session-count":2,"total-successful-session-count":10}}],'
+    . '"report-id":"9f86d081884c7d65"}', 'as_json writes numbers' );
+  dies_ok( sub { Mail::TLSRPT::Failure->new( result_type => 'validation-failure', failed_session_count => 'abc' ) }, 'a count that is not a number still dies' );
+  dies_ok( sub { Mail::TLSRPT::Policy->new( %policy_args, total_successful_session_count => 'abc' ) }, 'a total that is not a number still dies' );
+};
+
 done_testing;

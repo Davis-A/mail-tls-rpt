@@ -1,4 +1,7 @@
 {{$NEXT}}
+  - Policy, Failure: Write session counts as JSON numbers, as RFC 8460 asks,
+    even when given as strings. Incompatible change: as_json writes 5 where
+    it wrote "5"
   - Report: Convert a DateTime in another time zone to UTC, rather than
     writing its local time with a Z. start_datetime and end_datetime now
     return a UTC copy

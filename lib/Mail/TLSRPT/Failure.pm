@@ -101,7 +101,8 @@ sub as_struct($self) {
         $self->receiving_mx_hostname ? ( 'receiving-mx-hostname' => $self->receiving_mx_hostname ) : (),
         $self->receiving_mx_helo ? ( 'receiving-mx-helo' => $self->receiving_mx_helo ) : (),
         $self->receiving_ip ? ( 'receiving-ip' => $self->receiving_ip->ip ) : (),
-        'failed-session-count' => $self->failed_session_count,
+        # A JSON number, as RFC 8460 asks, even when given a string such as '5'
+        'failed-session-count' => 0 + $self->failed_session_count,
         $self->additional_information ? ( 'additional-information' => $self->additional_information ) : (),
         length $self->failure_reason_code ? ( 'failure-reason-code' => $self->failure_reason_code ) : (),
     };
