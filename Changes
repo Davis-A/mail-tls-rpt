@@ -1,4 +1,7 @@
 {{$NEXT}}
+  - Failure: Only give Net::IP a sending-mta-ip or receiving-ip that can be
+    an IP address. Ranges, prefixes and "address + number" are refused, and
+    a long number no longer takes Net::IP minutes
   - Report: Add as_email, the report as an RFC 8460 section 5.3 email from
     contact-info's address, ready to be DKIM signed and sent
   - Record: Add Mail::TLSRPT::Record, whose parse_txt reads the TXT records

@@ -17,8 +17,11 @@ use Net::IP;
 sub _coerce_ip {
     my $ip = shift;
     return $ip if ref $ip eq 'Net::IP';
-    # An address Net::IP can't parse is left as it was, for the type check
-    # to name in its error
+    # Net::IP also reads ranges, prefixes and "address + number", taking
+    # minutes over a long number, so it only gets what can be an address.
+    # Anything else is left as it was, for the type check to name in its
+    # error.
+    return $ip unless defined $ip && ! ref $ip && length $ip <= 45 && $ip =~ /\A[0-9A-Fa-f:.]+\z/;
     return Net::IP->new($ip) // $ip;
 }
 
